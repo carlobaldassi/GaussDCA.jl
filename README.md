@@ -28,7 +28,7 @@ Since version 2, most of the internal functions used to parse and manipulate
 the data have been factored out into the package [DCAUtils.jl][DCAUtils].
 The code in this module is essentially a wrapper around those utilities.
 
-[paper]: http://www.plosone.org/article/info%3Adoi%2F10.1371%2Fjournal.pone.0092721
+[paper]: https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0092721
 [julia]: https://www.julialang.org
 [wikiDCA]: https://en.wikipedia.org/wiki/Direct_coupling_analysis
 
