@@ -5,7 +5,43 @@ export gDCA, printrank
 using LinearAlgebra, Printf
 using DCAUtils
 
-function gDCA(filename::AbstractString; max_gap_fraction::Real = 0.9, remove_dups::Bool = false, kwargs...)
+"""
+    gDCA(filname::AbstractString; kwargs...)
+
+Reads a (possibly gzipped) FASTA file, and returns a predicted contact ranking,
+in the form of a Vector of triples, each triple containing two indices `i` and
+`j` (with `i` < `j`) and a score. The indices start counting from 1, and denote
+pair of residue positions in the given alignment; pairs which are separated by
+less than a given number of residues (by default 5) are filtered out. The
+triples are sorted by score in descending order, such that predicted contacts
+should come up on top.
+
+Keyword arguments:
+
+* `pseudocount`: the value of the pseudo-count parameter, between `0` and `1`.
+  the default is `0.8`, which gives good results when the Frobenius norm score
+  is used (see below); a good value for the Direct Information score is `0.2`.
+
+* `θ`: the value of the similarity threshold. By default it is `:auto`, which
+  means it will be automatically computed (this takes additional time);
+  otherwise, a real value between `0` and `1` can be given.
+
+* `score`: the scoring function to use. There are two possibilities, `:DI` for
+  the Direct Information, and `:frob` for the Frobenius norm. The default is
+  `:frob`. (Note the leading colon: this argument is passed as a symbol).
+
+* `min_separation`: the minimum separation between residues in the output
+  ranking. Must be ≥ `1`. The default is `5`.
+
+* `max_gap_fraction`: maximum fraction of gap symbols in a sequence; sequences
+  that exceed this threshold are discarded. The default value is `0.9`.
+
+* `remove_dups`: remove duplicate sequences.
+"""
+function gDCA(filename::AbstractString;
+        max_gap_fraction::Real = 0.9,
+        remove_dups::Bool = false,
+        kwargs...)
     check_arguments(filename, max_gap_fraction)
 
     Z = read_fasta_alignment(filename, max_gap_fraction)
@@ -16,6 +52,16 @@ function gDCA(filename::AbstractString; max_gap_fraction::Real = 0.9, remove_dup
     return gDCA(Z; kwargs...)
 end
 
+"""
+    gDCA(Z::Matrix{Int8}; kwargs...)
+
+Same as gDCA(::AbstractString; kwargs...) but it takes as argument a matrix
+alignment already parsed (of size N×M where N=#sequences and M=#residues;
+entries in 1..q).
+
+The keyword arguments are the same as for the file version, except that
+`max_gap_fraction` and `remove_dups` are not available.
+"""
 function gDCA(
         Z::Matrix{Int8};
         pseudocount::Real = 0.8,
@@ -81,6 +127,14 @@ function check_arguments(pseudocount::Real, θ, score, min_separation)
 
     return true
 end
+
+"""
+    printrank(output = STDOUT, R)
+
+Helper function to print out the returned value of [`gDCA`](@ref). `output` can be
+a filename or an `IO` stream; if omitted, the standard terminal output will be used.
+"""
+function printrank end
 
 function printrank(io::IO, R::Vector{Tuple{Int,Int,Float64}})
     for I in R
