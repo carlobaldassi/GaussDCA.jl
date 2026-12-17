@@ -5,22 +5,27 @@ export gDCA, printrank
 using LinearAlgebra, Printf
 using DCAUtils
 
-function gDCA(
-        filename::AbstractString;
-        pseudocount::Real = 0.8,
-        θ = :auto,
-        max_gap_fraction::Real = 0.9,
-        score::Symbol = :frob,
-        min_separation::Integer = 5,
-        remove_dups::Bool = false
-    )
-
-    check_arguments(filename, pseudocount, θ, max_gap_fraction, score, min_separation)
+function gDCA(filename::AbstractString; max_gap_fraction::Real = 0.9, remove_dups::Bool = false, kwargs...)
+    check_arguments(filename, max_gap_fraction)
 
     Z = read_fasta_alignment(filename, max_gap_fraction)
     if remove_dups
         Z, _ = remove_duplicate_sequences(Z)
     end
+
+    return gDCA(Z; kwargs...)
+end
+
+function gDCA(
+        Z::Matrix{Int8};
+        pseudocount::Real = 0.8,
+        θ = :auto,
+        score::Symbol = :frob,
+        min_separation::Integer = 5,
+    )
+
+    check_arguments(pseudocount, θ, score, min_separation)
+
     N, M = size(Z)
     q = Int(maximum(Z))
     q ≥ 32 && error("parameter q=$q is too big (max 31 is allowed)")
@@ -46,20 +51,33 @@ function gDCA(
     return R
 end
 
-function check_arguments(filename, pseudocount, θ, max_gap_fraction, score, min_separation)
+function check_arguments(filename::AbstractString, pseudocount::Real, θ, max_gap_fraction, score, min_separation)
+    check_arguments(filename, max_gap_fraction) || return false
+    return check_arguments(pseudocount, θ, score, min_separation)
+end
+
+# parsing arguments
+function check_arguments(filename::AbstractString, max_gap_fraction::Real)
+    aerror(s) = throw(ArgumentError(s))
+    0 <= max_gap_fraction <= 1 ||
+        aerror("invalid max_gap_fraction value: $max_gap_fraction (must be between 0 and 1)")
+    isfile(filename) ||
+        aerror("cannot open file $filename")
+
+    return true
+end
+
+# computational arguments
+function check_arguments(pseudocount::Real, θ, score, min_separation)
     aerror(s) = throw(ArgumentError(s))
     0 <= pseudocount <= 1 ||
         aerror("invalid pseudocount value: $pseudocount (must be between 0 and 1)")
     θ == :auto || (θ isa Real && 0 <= θ <= 1) ||
         aerror("invalid θ value: $θ (must be either :auto, or a number between 0 and 1)")
-    0 <= max_gap_fraction <= 1 ||
-        aerror("invalid max_gap_fraction value: $max_gap_fraction (must be between 0 and 1)")
     score in [:DI, :frob] ||
         aerror("invalid score value: $score (must be either :DI or :frob)")
     min_separation >= 1 ||
         aerror("invalid min_separation value: $min_separation (must be >= 1)")
-    isfile(filename) ||
-        aerror("cannot open file $filename")
 
     return true
 end
