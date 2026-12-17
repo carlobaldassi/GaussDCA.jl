@@ -2,6 +2,7 @@ module GaussDCATests
 
 using GaussDCA
 using Test
+using DelimitedFiles
 
 datadir = joinpath(@__DIR__, "data")
 isdir(datadir) || error("data directory not found")
@@ -13,6 +14,11 @@ const DIRfile_s2 = joinpath(datadir, "small.DIRout2.txt")
 
 const fastafile_l = joinpath(datadir, "large.fasta.gz")
 const DIRfile_l = joinpath(datadir, "large.DIRout.txt")
+
+# note the Zfiles are parsed from the corresponding fastas
+# with max_gap_fraction=0.9 and remove_dups=true
+const Zfile_l = joinpath(datadir, "large.Z.txt")
+const Zfile_s = joinpath(datadir, "small.Z.txt")
 
 macro tostring(ex)
     @assert ex.head == :call
@@ -55,7 +61,7 @@ function test1()
     expected_results_FNR = read(FNRfile_s, String)
     compare_results(results_FNR, expected_results_FNR)
 
-    DIR = gDCA(fastafile_s, pseudocount = 0.2, score = :DI, remove_dups = true);
+    DIR = gDCA(fastafile_s, pseudocount = 0.2, score = :DI, remove_dups = true)
     results_DIR = @tostring printrank(DIR)
     expected_results_DIR = read(DIRfile_s, String)
     compare_results(results_DIR, expected_results_DIR)
@@ -68,7 +74,7 @@ function test1()
 end
 
 function test2()
-    DIR = gDCA(fastafile_l, pseudocount = 0.2, score = :DI, remove_dups = true);
+    DIR = gDCA(fastafile_l, pseudocount = 0.2, score = :DI, remove_dups = true)
     results_DIR = @tostring printrank(DIR)
     expected_results_DIR = read(DIRfile_l, String)
     compare_results(results_DIR, expected_results_DIR)
@@ -77,17 +83,44 @@ end
 
 function test3()
     ENV["DCAUTILS_FORCE_FALLBACK"] = "true"
-    DIR = gDCA(fastafile_s, pseudocount = 0.2, score = :DI, remove_dups = true);
+    DIR = gDCA(fastafile_s, pseudocount = 0.2, score = :DI, remove_dups = true)
     results_DIR = @tostring printrank(DIR)
     expected_results_DIR = read(DIRfile_s, String)
     compare_results(results_DIR, expected_results_DIR)
-    delete!(ENV, "GDCA_FORCE_FALLBACK")
+    delete!(ENV, "DCAUTILS_FORCE_FALLBACK")
     return true
 end
 
-for t in [test1, test2, test3]
-    @info("Running $t")
-    @time t()
+function testZ1()
+    Z = readdlm(Zfile_s, ' ', Int8)
+    DIR = gDCA(Z; pseudocount = 0.2, score = :DI)
+    results_DIR = @tostring printrank(DIR)
+    expected_results_DIR = read(DIRfile_s, String)
+    compare_results(results_DIR, expected_results_DIR)
+end
+
+function testZ2()
+    Z = readdlm(Zfile_l, ' ', Int8)
+    DIR = gDCA(Z; pseudocount = 0.2, score = :DI)
+    results_DIR = @tostring printrank(DIR)
+    expected_results_DIR = read(DIRfile_l, String)
+    compare_results(results_DIR, expected_results_DIR)
+    return true
+end
+
+
+@testset "fasta tests" begin
+    for t in [test1, test2, test3]
+        @info("Running $t")
+        @time @test t()
+    end
+end
+
+@testset "Z tests" begin
+    for t in [testZ1, testZ2]
+        @info("Running $t")
+        @time @test t()
+    end
 end
 
 end # module
